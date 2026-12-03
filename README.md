@@ -177,6 +177,12 @@ npm run dev
 
 The Vite dev server will run on `http://localhost:5173`, proxying API requests to the FastAPI backend.
 
+### Netlify Deployment
+
+Netlify uses `netlify.toml` to install dependencies in `frontend/`, run the Vite build, and publish `frontend/dist/`. It does not install the root Python dependencies or start FastAPI.
+
+The deployed frontend still needs a separately hosted FastAPI service and a same-origin `/api/*` proxy to use pest detection and other API-backed features. The proxy in `frontend/vite.config.js` only runs during local development.
+
 ---
 
 ## 📡 REST API Reference
