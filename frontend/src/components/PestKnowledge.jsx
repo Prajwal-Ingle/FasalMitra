@@ -1,31 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Search, Bug, Filter } from 'lucide-react';
+import { queryPests } from '../lib/pestData';
 
 export default function PestKnowledge({ onSelectPest }) {
-  const [pests, setPests] = useState([]);
   const [query, setQuery] = useState('');
   const [selectedCrop, setSelectedCrop] = useState('All Crops');
-  const [loading, setLoading] = useState(true);
 
   const crops = ['All Crops', 'Rice', 'Wheat', 'Cotton', 'Maize', 'Tomato', 'Soybean', 'Mango', 'Citrus'];
 
-  useEffect(() => {
-    setLoading(true);
-    let url = '/api/pests?';
-    if (query) url += `query=${encodeURIComponent(query)}&`;
-    if (selectedCrop !== 'All Crops') url += `crop=${encodeURIComponent(selectedCrop)}`;
-
-    fetch(url)
-      .then(res => res.json())
-      .then(data => {
-        setPests(data.pests || []);
-        setLoading(false);
-      })
-      .catch(err => {
-        console.error('Error fetching pests:', err);
-        setLoading(false);
-      });
-  }, [query, selectedCrop]);
+  const pests = useMemo(
+    () => queryPests({ query, crop: selectedCrop }),
+    [query, selectedCrop]
+  );
+  const loading = false;
 
   return (
     <section className="max-w-6xl mx-auto px-4 py-8">

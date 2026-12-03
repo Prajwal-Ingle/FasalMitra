@@ -5,6 +5,8 @@ import {
   Eye, FlipHorizontal, X, FileText
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { SAMPLES } from '../lib/pestData';
+import { detectPestsInBrowser, getDetectorSession } from '../lib/yoloDetector';
 
 export default function PestDetector({ onDetectionComplete, initialSample }) {
   const [mode, setMode] = useState('camera'); // 'camera', 'upload', 'samples'
@@ -22,7 +24,7 @@ export default function PestDetector({ onDetectionComplete, initialSample }) {
   const [previewUrl, setPreviewUrl] = useState(null);
 
   // Samples state
-  const [samples, setSamples] = useState([]);
+  const [samples] = useState(SAMPLES);
   const [selectedSample, setSelectedSample] = useState(null);
 
   // Detection state
@@ -31,23 +33,16 @@ export default function PestDetector({ onDetectionComplete, initialSample }) {
   const [selectedCrop, setSelectedCrop] = useState('General Field Crop');
   const [activeResultTab, setActiveResultTab] = useState('annotated'); // 'annotated' or 'original'
 
-  // Fetch samples on mount
+  // Preload ONNX model session & handle initial sample on mount
   useEffect(() => {
-    fetch('/api/samples')
-      .then(res => res.json())
-      .then(data => {
-        if (data.samples) {
-          setSamples(data.samples);
-          if (initialSample) {
-            const found = data.samples.find(s => s.filename.includes(initialSample));
-            if (found) {
-              setMode('samples');
-              handleSelectSample(found);
-            }
-          }
-        }
-      })
-      .catch(err => console.error('Error fetching samples:', err));
+    getDetectorSession().catch((err) => console.warn('Model preload deferred:', err));
+    if (initialSample) {
+      const found = SAMPLES.find(s => s.filename.includes(initialSample));
+      if (found) {
+        setMode('samples');
+        handleSelectSample(found);
+      }
+    }
   }, [initialSample]);
 
   // Camera Management
@@ -160,21 +155,19 @@ export default function PestDetector({ onDetectionComplete, initialSample }) {
     setDetectionResult(null);
   };
 
-  // Run AI Pest Diagnosis
+  // Run AI Pest Diagnosis directly in browser via ONNX Runtime Web
   const runDiagnosis = async () => {
     setLoading(true);
     setDetectionResult(null);
 
-    const formData = new FormData();
-    formData.append('crop', selectedCrop);
-    formData.append('conf', '0.25');
+    let inputOpts = { crop: selectedCrop, confThreshold: 0.25 };
 
     if (mode === 'upload' && uploadedFile) {
-      formData.append('file', uploadedFile);
+      inputOpts.file = uploadedFile;
     } else if (mode === 'camera' && capturedImageB64) {
-      formData.append('image_base64', capturedImageB64);
+      inputOpts.imageUrl = capturedImageB64;
     } else if (mode === 'samples' && selectedSample) {
-      formData.append('image_base64', selectedSample.preview_url);
+      inputOpts.imageUrl = selectedSample.preview_url;
     } else {
       alert('Please provide an image first!');
       setLoading(false);
@@ -182,17 +175,7 @@ export default function PestDetector({ onDetectionComplete, initialSample }) {
     }
 
     try {
-      const response = await fetch('/api/detect', {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.detail || 'Diagnosis failed.');
-      }
-
-      const data = await response.json();
+      const data = await detectPestsInBrowser(inputOpts);
       setDetectionResult(data);
 
       if (data.num_detections === 0) {

@@ -2,6 +2,7 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+.netlify/
 .env
 .env.*
 !.env.example
